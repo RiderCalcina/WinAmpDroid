@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -16,6 +17,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.winampdroid.core.skin.BitmapFontRenderer
 import com.winampdroid.core.skin.WinampSkin
+import kotlinx.coroutines.launch
 import kotlin.math.max
 
 /**
@@ -94,6 +96,7 @@ fun MainWindowView(
     val posbarImg = remember(posbarBmp) { posbarBmp?.asImageBitmap() }
 
     val fontRenderer = remember(textBmp) { BitmapFontRenderer(textBmp) }
+    val releaseScope = rememberCoroutineScope()
 
     var visMode by remember { mutableStateOf(VisualizerMode.BARS) }
     var isTimeRemaining by remember { mutableStateOf(false) }
@@ -157,18 +160,34 @@ fun MainWindowView(
                             val x = offset.x / winampScaleX
                             val y = offset.y / winampScaleY
                             val btn = when {
+                                x in 240f..252f && y in 0f..14f -> "OPTIONS"
                                 x in 10f..39f && y in 80f..115f -> "PREV"
                                 x in 39f..62f && y in 80f..115f -> "PLAY"
                                 x in 62f..85f && y in 80f..115f -> "PAUSE"
                                 x in 85f..108f && y in 80f..115f -> "STOP"
                                 x in 108f..135f && y in 80f..115f -> "NEXT"
                                 x in 136f..160f && y in 85f..115f -> "EJECT"
+                                x in 162f..209f && y in 85f..110f -> "SHUFFLE"
+                                x in 210f..240f && y in 85f..110f -> "REPEAT"
                                 x in 241f..275f && y in 83f..115f -> "ABOUT"
                                 else -> null
                             }
-                            pressedButton = btn
-                            tryAwaitRelease()
-                            pressedButton = null
+                            if (btn != null) {
+                                val pressStart = android.os.SystemClock.uptimeMillis()
+                                pressedButton = btn
+                                tryAwaitRelease()
+                                val elapsed = android.os.SystemClock.uptimeMillis() - pressStart
+                                if (elapsed < 140L) {
+                                    releaseScope.launch {
+                                        kotlinx.coroutines.delay(140L - elapsed)
+                                        if (pressedButton == btn) pressedButton = null
+                                    }
+                                } else if (pressedButton == btn) {
+                                    pressedButton = null
+                                }
+                            } else {
+                                tryAwaitRelease()
+                            }
                             onLoupeChange(LoupeInfo(isVisible = false))
                         },
                         onTap = { offset ->
@@ -335,7 +354,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(27, 0),
                         srcSize = IntSize(275, 14),
                         dstOffset = IntOffset(0, 0),
-                        dstSize = IntSize(size.width.toInt(), (14 * scaleY).toInt())
+                        dstSize = IntSize(size.width.toInt(), (14 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Lightning bolt icon at (6, 3)
                     drawImage(
@@ -343,15 +363,17 @@ fun MainWindowView(
                         srcOffset = IntOffset(0, 0),
                         srcSize = IntSize(9, 9),
                         dstOffset = IntOffset((6 * scaleX).toInt(), (3 * scaleY).toInt()),
-                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt())
+                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Options button at (244, 3)
                     drawImage(
                         image = titlebarImg,
-                        srcOffset = IntOffset(0, 0),
+                        srcOffset = IntOffset(0, if (pressedButton == "OPTIONS") 9 else 0),
                         srcSize = IntSize(9, 9),
                         dstOffset = IntOffset((244 * scaleX).toInt(), (3 * scaleY).toInt()),
-                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt())
+                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Minimize button at (254, 3)
                     drawImage(
@@ -359,7 +381,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(9, 0),
                         srcSize = IntSize(9, 9),
                         dstOffset = IntOffset((254 * scaleX).toInt(), (3 * scaleY).toInt()),
-                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt())
+                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Close button at (264, 3)
                     drawImage(
@@ -367,7 +390,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(18, 0),
                         srcSize = IntSize(9, 9),
                         dstOffset = IntOffset((264 * scaleX).toInt(), (3 * scaleY).toInt()),
-                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt())
+                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
@@ -383,7 +407,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(indicatorSrcX, 0),
                         srcSize = IntSize(9, 9),
                         dstOffset = IntOffset((24 * scaleX).toInt(), (28 * scaleY).toInt()),
-                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt())
+                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
@@ -449,7 +474,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(0, 0),
                         srcSize = IntSize(29, 12),
                         dstOffset = IntOffset((239 * scaleX).toInt(), (41 * scaleY).toInt()),
-                        dstSize = IntSize((29 * scaleX).toInt(), (12 * scaleY).toInt())
+                        dstSize = IntSize((29 * scaleX).toInt(), (12 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Dim mono at (212, 41)
                     drawImage(
@@ -457,7 +483,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(29, 12),
                         srcSize = IntSize(27, 12),
                         dstOffset = IntOffset((212 * scaleX).toInt(), (41 * scaleY).toInt()),
-                        dstSize = IntSize((27 * scaleX).toInt(), (12 * scaleY).toInt())
+                        dstSize = IntSize((27 * scaleX).toInt(), (12 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
@@ -469,7 +496,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(0, volFrame * 15),
                         srcSize = IntSize(68, 13),
                         dstOffset = IntOffset((107 * scaleX).toInt(), (57 * scaleY).toInt()),
-                        dstSize = IntSize((68 * scaleX).toInt(), (13 * scaleY).toInt())
+                        dstSize = IntSize((68 * scaleX).toInt(), (13 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     val volThumbX = 107f + volume * (68f - 14f)
                     drawImage(
@@ -477,7 +505,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(15, 422),
                         srcSize = IntSize(14, 11),
                         dstOffset = IntOffset((volThumbX * scaleX).toInt(), (57 * scaleY).toInt()),
-                        dstSize = IntSize((14 * scaleX).toInt(), (11 * scaleY).toInt())
+                        dstSize = IntSize((14 * scaleX).toInt(), (11 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
@@ -490,7 +519,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(9, balFrame * 15),
                         srcSize = IntSize(38, 13),
                         dstOffset = IntOffset((177 * scaleX).toInt(), (57 * scaleY).toInt()),
-                        dstSize = IntSize((38 * scaleX).toInt(), (13 * scaleY).toInt())
+                        dstSize = IntSize((38 * scaleX).toInt(), (13 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     val balThumbX = 177f + balNormalized * (38f - 14f)
                     drawImage(
@@ -498,7 +528,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(15, 422),
                         srcSize = IntSize(14, 11),
                         dstOffset = IntOffset((balThumbX * scaleX).toInt(), (57 * scaleY).toInt()),
-                        dstSize = IntSize((14 * scaleX).toInt(), (11 * scaleY).toInt())
+                        dstSize = IntSize((14 * scaleX).toInt(), (11 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
@@ -511,7 +542,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(0, eqSrcY),
                         srcSize = IntSize(23, 12),
                         dstOffset = IntOffset((219 * scaleX).toInt(), (58 * scaleY).toInt()),
-                        dstSize = IntSize((23 * scaleX).toInt(), (12 * scaleY).toInt())
+                        dstSize = IntSize((23 * scaleX).toInt(), (12 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // PL Button: normal (23, 61), active (23, 73)
                     val plSrcY = if (isPlOpen) 73 else 61
@@ -520,7 +552,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(23, plSrcY),
                         srcSize = IntSize(23, 12),
                         dstOffset = IntOffset((242 * scaleX).toInt(), (58 * scaleY).toInt()),
-                        dstSize = IntSize((23 * scaleX).toInt(), (12 * scaleY).toInt())
+                        dstSize = IntSize((23 * scaleX).toInt(), (12 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
@@ -531,7 +564,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(0, 0),
                         srcSize = IntSize(248, 10),
                         dstOffset = IntOffset((16 * scaleX).toInt(), (72 * scaleY).toInt()),
-                        dstSize = IntSize((248 * scaleX).toInt(), (10 * scaleY).toInt())
+                        dstSize = IntSize((248 * scaleX).toInt(), (10 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     val thumbX = 16f + progressPercent * (248f - 29f)
                     drawImage(
@@ -539,7 +573,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(248, 0),
                         srcSize = IntSize(29, 10),
                         dstOffset = IntOffset((thumbX * scaleX).toInt(), (72 * scaleY).toInt()),
-                        dstSize = IntSize((29 * scaleX).toInt(), (10 * scaleY).toInt())
+                        dstSize = IntSize((29 * scaleX).toInt(), (10 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
@@ -561,7 +596,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(0, if (isPrevDepressed) 18 else 0),
                         srcSize = IntSize(btnWidth, btnHeight),
                         dstOffset = IntOffset((16 * scaleX).toInt(), (88 * scaleY).toInt()),
-                        dstSize = IntSize((btnWidth * scaleX).toInt(), (btnHeight * scaleY).toInt())
+                        dstSize = IntSize((btnWidth * scaleX).toInt(), (btnHeight * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Play ▶
                     drawImage(
@@ -569,7 +605,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(23, if (isPlayDepressed) 18 else 0),
                         srcSize = IntSize(btnWidth, btnHeight),
                         dstOffset = IntOffset((39 * scaleX).toInt(), (88 * scaleY).toInt()),
-                        dstSize = IntSize((btnWidth * scaleX).toInt(), (btnHeight * scaleY).toInt())
+                        dstSize = IntSize((btnWidth * scaleX).toInt(), (btnHeight * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Pause ||
                     drawImage(
@@ -577,7 +614,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(46, if (isPauseDepressed) 18 else 0),
                         srcSize = IntSize(btnWidth, btnHeight),
                         dstOffset = IntOffset((62 * scaleX).toInt(), (88 * scaleY).toInt()),
-                        dstSize = IntSize((btnWidth * scaleX).toInt(), (btnHeight * scaleY).toInt())
+                        dstSize = IntSize((btnWidth * scaleX).toInt(), (btnHeight * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Stop ■
                     drawImage(
@@ -585,7 +623,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(69, if (isStopDepressed) 18 else 0),
                         srcSize = IntSize(btnWidth, btnHeight),
                         dstOffset = IntOffset((85 * scaleX).toInt(), (88 * scaleY).toInt()),
-                        dstSize = IntSize((btnWidth * scaleX).toInt(), (btnHeight * scaleY).toInt())
+                        dstSize = IntSize((btnWidth * scaleX).toInt(), (btnHeight * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Next >>|
                     drawImage(
@@ -593,7 +632,8 @@ fun MainWindowView(
                         srcOffset = IntOffset(92, if (isNextDepressed) 18 else 0),
                         srcSize = IntSize(22, btnHeight),
                         dstOffset = IntOffset((108 * scaleX).toInt(), (88 * scaleY).toInt()),
-                        dstSize = IntSize((22 * scaleX).toInt(), (btnHeight * scaleY).toInt())
+                        dstSize = IntSize((22 * scaleX).toInt(), (btnHeight * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                     // Eject ⏏
                     drawImage(
@@ -601,29 +641,53 @@ fun MainWindowView(
                         srcOffset = IntOffset(114, if (isEjectDepressed) 16 else 0),
                         srcSize = IntSize(22, 16),
                         dstOffset = IntOffset((136 * scaleX).toInt(), (89 * scaleY).toInt()),
-                        dstSize = IntSize((22 * scaleX).toInt(), (16 * scaleY).toInt())
+                        dstSize = IntSize((22 * scaleX).toInt(), (16 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
                 // 13. Draw Shuffle & Repeat Buttons (SHUFREP.BMP) at y=89
                 if (shufrepImg != null) {
-                    // Shuffle (47 x 15) at (164, 89): normal (28, 0), active (28, 30)
-                    val shufSrcY = if (isShuffle) 30 else 0
+                    val isShuffleDepressed = pressedButton == "SHUFFLE"
+                    val shufSrcY = when {
+                        isShuffle && isShuffleDepressed -> 45
+                        isShuffle -> 30
+                        isShuffleDepressed -> 15
+                        else -> 0
+                    }
+                    // Shuffle (47 x 15) at (164, 89)
                     drawImage(
                         image = shufrepImg,
                         srcOffset = IntOffset(28, shufSrcY),
                         srcSize = IntSize(47, 15),
                         dstOffset = IntOffset((164 * scaleX).toInt(), (89 * scaleY).toInt()),
-                        dstSize = IntSize((47 * scaleX).toInt(), (15 * scaleY).toInt())
+                        dstSize = IntSize((47 * scaleX).toInt(), (15 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
-                    // Repeat (28 x 15) at (210, 89): normal (0, 0), active (0, 30)
-                    val repSrcY = if (isRepeat) 30 else 0
+                    val isRepeatDepressed = pressedButton == "REPEAT"
+                    val repSrcY = when {
+                        isRepeat && isRepeatDepressed -> 45
+                        isRepeat -> 30
+                        isRepeatDepressed -> 15
+                        else -> 0
+                    }
+                    // Repeat (28 x 15) at (210, 89)
                     drawImage(
                         image = shufrepImg,
                         srcOffset = IntOffset(0, repSrcY),
                         srcSize = IntSize(28, 15),
                         dstOffset = IntOffset((210 * scaleX).toInt(), (89 * scaleY).toInt()),
-                        dstSize = IntSize((28 * scaleX).toInt(), (15 * scaleY).toInt())
+                        dstSize = IntSize((28 * scaleX).toInt(), (15 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
+                    )
+                }
+
+                // 13b. Pressed feedback for About (Winamp lightning bolt) button
+                if (pressedButton == "ABOUT") {
+                    drawRect(
+                        color = Color(0x44FFFFFF),
+                        topLeft = androidx.compose.ui.geometry.Offset(250f * scaleX, 89f * scaleY),
+                        size = androidx.compose.ui.geometry.Size(18f * scaleX, 18f * scaleY)
                     )
                 }
             }

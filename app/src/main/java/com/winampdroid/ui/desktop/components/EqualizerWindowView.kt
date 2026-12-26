@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -15,6 +16,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.winampdroid.core.skin.WinampSkin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Pixel-faithful, fully textured rendering of Winamp's Equalizer Window (275 x 116 px).
@@ -43,6 +46,8 @@ fun EqualizerWindowView(
 ) {
     val eqMainBmp = skin?.getBitmap("EQMAIN")
     val eqMainImg = remember(eqMainBmp) { eqMainBmp?.asImageBitmap() }
+    val releaseScope = rememberCoroutineScope()
+    var pressedButton by remember { mutableStateOf<String?>(null) }
 
     // Band X positions in classic Winamp
     val sliderXPositions = remember {
@@ -67,6 +72,36 @@ fun EqualizerWindowView(
                 .pointerInput(isShade) {
                     detectTapGestures(
                         onDoubleTap = { /* Permanente, no minimizar */ },
+                        onPress = { offset ->
+                            if (isShade) {
+                                tryAwaitRelease()
+                                return@detectTapGestures
+                            }
+                            val x = offset.x / winampScaleX
+                            val y = offset.y / winampScaleY
+                            val btn = when {
+                                x in 12f..39f && y in 16f..32f -> "ON"
+                                x in 39f..71f && y in 16f..32f -> "AUTO"
+                                x in 215f..265f && y in 16f..32f -> "PRESETS"
+                                else -> null
+                            }
+                            if (btn != null) {
+                                val pressStart = android.os.SystemClock.uptimeMillis()
+                                pressedButton = btn
+                                tryAwaitRelease()
+                                val elapsed = android.os.SystemClock.uptimeMillis() - pressStart
+                                if (elapsed < 140L) {
+                                    releaseScope.launch {
+                                        delay(140L - elapsed)
+                                        if (pressedButton == btn) pressedButton = null
+                                    }
+                                } else if (pressedButton == btn) {
+                                    pressedButton = null
+                                }
+                            } else {
+                                tryAwaitRelease()
+                            }
+                        },
                         onTap = { offset ->
                             val x = offset.x / winampScaleX
                             val y = offset.y / winampScaleY
@@ -205,7 +240,8 @@ fun EqualizerWindowView(
                         srcOffset = IntOffset(0, 134),
                         srcSize = IntSize(275, 14),
                         dstOffset = IntOffset(0, 0),
-                        dstSize = IntSize(size.width.toInt(), (14 * scaleY).toInt())
+                        dstSize = IntSize(size.width.toInt(), (14 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
 
                     // Close button at (264, 3)
@@ -214,36 +250,48 @@ fun EqualizerWindowView(
                         srcOffset = IntOffset(0, 116),
                         srcSize = IntSize(9, 9),
                         dstOffset = IntOffset((264 * scaleX).toInt(), (3 * scaleY).toInt()),
-                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt())
+                        dstSize = IntSize((9 * scaleX).toInt(), (9 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
 
                     // 3. Draw ON Button at (14, 18)
-                    // Normal: (10, 119, 26, 12), Active: (69, 119, 26, 12)
-                    val onSrcX = if (isEqEnabled) 69 else 10
+                    // Normal: (10, 119), Active: (69, 119), Normal pressed: (128, 119), Active pressed: (187, 119)
+                    val isOnPressed = pressedButton == "ON"
+                    val onSrcX = when {
+                        isEqEnabled && isOnPressed -> 187
+                        isEqEnabled -> 69
+                        isOnPressed -> 128
+                        else -> 10
+                    }
                     drawImage(
                         image = eqMainImg,
                         srcOffset = IntOffset(onSrcX, 119),
                         srcSize = IntSize(26, 12),
                         dstOffset = IntOffset((14 * scaleX).toInt(), (18 * scaleY).toInt()),
-                        dstSize = IntSize((26 * scaleX).toInt(), (12 * scaleY).toInt())
+                        dstSize = IntSize((26 * scaleX).toInt(), (12 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
 
                     // 4. Draw AUTO Button at (39, 18)
+                    val autoSrcX = if (pressedButton == "AUTO") 154 else 36
                     drawImage(
                         image = eqMainImg,
-                        srcOffset = IntOffset(36, 119),
+                        srcOffset = IntOffset(autoSrcX, 119),
                         srcSize = IntSize(32, 12),
                         dstOffset = IntOffset((39 * scaleX).toInt(), (18 * scaleY).toInt()),
-                        dstSize = IntSize((32 * scaleX).toInt(), (12 * scaleY).toInt())
+                        dstSize = IntSize((32 * scaleX).toInt(), (12 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
 
                     // 5. Draw PRESETS Button at (217, 18)
+                    val presetsSrcY = if (pressedButton == "PRESETS") 176 else 164
                     drawImage(
                         image = eqMainImg,
-                        srcOffset = IntOffset(224, 164),
+                        srcOffset = IntOffset(224, presetsSrcY),
                         srcSize = IntSize(44, 12),
                         dstOffset = IntOffset((217 * scaleX).toInt(), (18 * scaleY).toInt()),
-                        dstSize = IntSize((44 * scaleX).toInt(), (12 * scaleY).toInt())
+                        dstSize = IntSize((44 * scaleX).toInt(), (12 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
 
                     // 6. Draw EQ Graph Spline Window at (86, 17, 113, 19)
@@ -252,7 +300,8 @@ fun EqualizerWindowView(
                         srcOffset = IntOffset(0, 294),
                         srcSize = IntSize(113, 19),
                         dstOffset = IntOffset((86 * scaleX).toInt(), (17 * scaleY).toInt()),
-                        dstSize = IntSize((113 * scaleX).toInt(), (19 * scaleY).toInt())
+                        dstSize = IntSize((113 * scaleX).toInt(), (19 * scaleY).toInt()),
+                        filterQuality = FilterQuality.None
                     )
                 }
 
@@ -318,7 +367,8 @@ fun EqualizerWindowView(
                             srcOffset = IntOffset(0, 164),
                             srcSize = IntSize(11, 11),
                             dstOffset = IntOffset((thumbX * scaleX).toInt(), (thumbY * scaleY).toInt()),
-                            dstSize = IntSize((11 * scaleX).toInt(), (11 * scaleY).toInt())
+                            dstSize = IntSize((11 * scaleX).toInt(), (11 * scaleY).toInt()),
+                            filterQuality = FilterQuality.None
                         )
                     } else {
                         drawRect(

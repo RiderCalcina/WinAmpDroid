@@ -248,7 +248,6 @@ fun MilkdropWindowView(
                                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
                                     )
-                                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                                     setBackgroundColor(AndroidColor.BLACK)
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
@@ -277,12 +276,8 @@ fun MilkdropWindowView(
                                         }
                                     }
 
-                                    val htmlContent = try {
-                                        ctx.assets.open("milkdrop/index.html").bufferedReader().use { it.readText() }
-                                    } catch (e: Exception) {
-                                        ""
-                                    }
-                                    loadDataWithBaseURL("https://localhost/", htmlContent, "text/html", "UTF-8", null)
+                                    settings.allowFileAccessFromFileURLs = true
+                                    loadUrl("file:///android_asset/milkdrop/index.html")
                                     webViewRef = this
                                 }
                             },
@@ -451,13 +446,21 @@ fun MilkdropWindowView(
                                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                                 android.view.ViewGroup.LayoutParams.MATCH_PARENT
                             )
-                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             setBackgroundColor(AndroidColor.BLACK)
                             keepScreenOn = isPlaying
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.allowFileAccess = true
                             settings.cacheMode = WebSettings.LOAD_NO_CACHE
+
+                            webChromeClient = object : android.webkit.WebChromeClient() {
+                                override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
+                                    consoleMessage?.let {
+                                        android.util.Log.d("MilkdropWebView", "${it.messageLevel()}: ${it.message()} (line ${it.lineNumber()})")
+                                    }
+                                    return true
+                                }
+                            }
 
                             // Pull-based AndroidBridge: WebGL pulls audio directly on rAF (Zero Looper flood!)
                             addJavascriptInterface(activeBridge, "AndroidBridge")
@@ -475,12 +478,8 @@ fun MilkdropWindowView(
                                     }
                                 }
                             }
-                            val htmlContent = try {
-                                ctx.assets.open("milkdrop/index.html").bufferedReader().use { it.readText() }
-                            } catch (e: Exception) {
-                                ""
-                            }
-                            loadDataWithBaseURL("https://localhost/", htmlContent, "text/html", "UTF-8", null)
+                            settings.allowFileAccessFromFileURLs = true
+                            loadUrl("file:///android_asset/milkdrop/index.html")
                             fullscreenWebViewRef = this
                         }
                     },

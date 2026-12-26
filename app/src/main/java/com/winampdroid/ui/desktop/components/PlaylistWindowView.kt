@@ -15,7 +15,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.winampdroid.core.model.Track
 import com.winampdroid.core.skin.WinampSkin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -46,6 +50,8 @@ fun PlaylistWindowView(
     tracks: List<Track>,
     currentTrackIndex: Int,
     isPlaying: Boolean,
+    timeElapsedSeconds: Int = 0,
+    totalDurationSeconds: Int = 0,
     onTrackSelect: (Int) -> Unit,
     onTrackPlay: (Int) -> Unit = {},
     onAddTrack: () -> Unit,
@@ -75,10 +81,13 @@ fun PlaylistWindowView(
 
     var searchQuery by remember { mutableStateOf("") }
 
-    val totalSecs = remember(tracks.size, tracks.firstOrNull()) { tracks.sumOf { it.durationSeconds }.toInt() }
+    val totalSecs = remember(tracks) { tracks.sumOf { it.durationSeconds }.toInt() }
     val totalTimeStr = remember(totalSecs) { "%d:%02d".format(totalSecs / 60, totalSecs % 60) }
-    val curTrackSecs = tracks.getOrNull(currentTrackIndex)?.durationSeconds?.toInt() ?: 0
-    val curTimeStr = "%d:%02d".format(curTrackSecs / 60, curTrackSecs % 60)
+    val curTrack = tracks.getOrNull(currentTrackIndex)
+    val curTrackSecs = curTrack?.durationSeconds?.toInt() ?: 0
+    val isLiveTrack = curTrack != null && curTrackSecs <= 0 && (curTrack.formatDuration().equals("LIVE", ignoreCase = true) || totalDurationSeconds <= 0)
+    val curTimeStr = if (isLiveTrack) "LIVE" else "%d:%02d".format(curTrackSecs / 60, curTrackSecs % 60)
+    val elapsedStr = "%02d:%02d".format(timeElapsedSeconds / 60, timeElapsedSeconds % 60)
 
     val activeBgColor = remember(skin) { skin?.colors?.let { Color(it.plSelectedBg) } ?: Color(0xFF000088) }
     val normalTextColor = remember(skin) { skin?.colors?.let { Color(it.plNormalText) } ?: Color(0xFF00FF00) }
@@ -151,7 +160,8 @@ fun PlaylistWindowView(
                             srcOffset = IntOffset(0, 0),
                             srcSize = IntSize(25, 20),
                             dstOffset = IntOffset(0, 0),
-                            dstSize = IntSize(leftW, size.height.toInt())
+                            dstSize = IntSize(leftW, size.height.toInt()),
+                            filterQuality = FilterQuality.None
                         )
 
                         // Center header fill: (x=128, y=0, w=23, h=20) - Relleno continuo limpio sin líneas divisorias de plantilla
@@ -161,7 +171,8 @@ fun PlaylistWindowView(
                                 srcOffset = IntOffset(128, 0),
                                 srcSize = IntSize(23, 20),
                                 dstOffset = IntOffset(leftW, 0),
-                                dstSize = IntSize(fillW, size.height.toInt())
+                                dstSize = IntSize(fillW, size.height.toInt()),
+                                filterQuality = FilterQuality.None
                             )
                         }
 
@@ -171,7 +182,8 @@ fun PlaylistWindowView(
                             srcOffset = IntOffset(153, 0),
                             srcSize = IntSize(25, 20),
                             dstOffset = IntOffset((size.width - rightW).toInt(), 0),
-                            dstSize = IntSize(rightW, size.height.toInt())
+                            dstSize = IntSize(rightW, size.height.toInt()),
+                            filterQuality = FilterQuality.None
                         )
                     }
                 }
@@ -247,16 +259,22 @@ fun PlaylistWindowView(
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             if (pleditImg != null) {
-                                var curY = 0
+                                val totalH = size.height.toInt()
+                                val dstW = size.width.toInt()
                                 val tileH = (29 * (size.width / 12f)).toInt().coerceAtLeast(1)
-                                while (curY < size.height.toInt()) {
-                                    val h = minOf(tileH, size.height.toInt() - curY)
+                                var curY = 0
+                                while (curY < totalH) {
+                                    val h = minOf(tileH, totalH - curY)
+                                    val srcH = if (h < tileH) {
+                                        ((h.toFloat() / tileH) * 29f).toInt().coerceIn(1, 29)
+                                    } else 29
                                     drawImage(
                                         image = pleditImg,
                                         srcOffset = IntOffset(0, 42),
-                                        srcSize = IntSize(11, 29),
+                                        srcSize = IntSize(12, srcH),
                                         dstOffset = IntOffset(0, curY),
-                                        dstSize = IntSize(size.width.toInt(), h)
+                                        dstSize = IntSize(dstW, h),
+                                        filterQuality = FilterQuality.None
                                     )
                                     curY += h
                                 }
@@ -358,49 +376,89 @@ fun PlaylistWindowView(
                 }
 
                 // 3. Skinned Bottom Action Bar (38px high in Winamp)
+                var pressedPlBtn by remember { mutableStateOf<String?>(null) }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(38.dp * scale)
                         .background(Color.Black)
                         .pointerInput(Unit) {
-                            detectTapGestures { offset ->
-                                val scaleX = size.width / 275f
-                                val scaleY = size.height / 38f
-                                val x = offset.x / scaleX
-                                val y = offset.y / scaleY
+                            detectTapGestures(
+                                onPress = { offset ->
+                                    val scaleX = size.width / 275f
+                                    val scaleY = size.height / 38f
+                                    val x = offset.x / scaleX
+                                    val y = offset.y / scaleY
+                                    val btn = when {
+                                        x in 10f..38f && y in 8f..32f -> "ADD"
+                                        x in 39f..67f && y in 8f..32f -> "REM"
+                                        x in 68f..96f && y in 8f..32f -> "SEL"
+                                        x in 97f..124f && y in 8f..32f -> "MISC"
+                                        x in 125f..136f && y in 19f..36f -> "PREV"
+                                        x in 137f..147f && y in 19f..36f -> "PLAY"
+                                        x in 148f..158f && y in 19f..36f -> "PAUSE"
+                                        x in 159f..169f && y in 19f..36f -> "STOP"
+                                        x in 170f..180f && y in 19f..36f -> "NEXT"
+                                        x in 181f..195f && y in 19f..36f -> "EJECT"
+                                        x in 225f..255f && y in 8f..32f -> "LIST"
+                                        else -> null
+                                    }
+                                    if (btn != null) {
+                                        val pressStart = android.os.SystemClock.uptimeMillis()
+                                        pressedPlBtn = btn
+                                        tryAwaitRelease()
+                                        val elapsed = android.os.SystemClock.uptimeMillis() - pressStart
+                                        if (elapsed < 140L) {
+                                            coroutineScope.launch {
+                                                delay(140L - elapsed)
+                                                if (pressedPlBtn == btn) pressedPlBtn = null
+                                            }
+                                        } else if (pressedPlBtn == btn) {
+                                            pressedPlBtn = null
+                                        }
+                                    } else {
+                                        tryAwaitRelease()
+                                    }
+                                },
+                                onTap = { offset ->
+                                    val scaleX = size.width / 275f
+                                    val scaleY = size.height / 38f
+                                    val x = offset.x / scaleX
+                                    val y = offset.y / scaleY
 
-                                when {
-                                    // ADD button: x [10..38], y [8..32]
-                                    x in 10f..38f && y in 8f..32f -> onAddTrack()
-                                    // REM button: x [39..67], y [8..32]
-                                    x in 39f..67f && y in 8f..32f -> onRemoveTrack()
-                                    // SEL button: x [68..96], y [8..32] -> Toggle Search or Scan
-                                    x in 68f..96f && y in 8f..32f -> onToggleSearch()
-                                    // MISC button: x [97..124], y [8..32] -> Open Retro Playlist Manager
-                                    x in 97f..124f && y in 8f..32f -> onOpenManager(RetroMenuTab.PLAYLIST)
-                                    // Mini Previous |<<: x [125..136], y [19..36]
-                                    x in 125f..136f && y in 19f..36f -> onPrev()
-                                    // Mini Play ▶: x [137..147], y [19..36]
-                                    x in 137f..147f && y in 19f..36f -> onPlay()
-                                    // Mini Pause ||: x [148..158], y [19..36]
-                                    x in 148f..158f && y in 19f..36f -> onPause()
-                                    // Mini Stop ■: x [159..169], y [19..36]
-                                    x in 159f..169f && y in 19f..36f -> onStop()
-                                    // Mini Next >>|: x [170..180], y [19..36]
-                                    x in 170f..180f && y in 19f..36f -> onNext()
-                                    // Mini Eject ⏏: x [181..195], y [19..36]
-                                    x in 181f..195f && y in 19f..36f -> onEject()
-                                    // LIST OPTS button: x [225..255], y [8..32] -> Open Retro Skins & Options
-                                    x in 225f..255f && y in 8f..32f -> onOpenManager(RetroMenuTab.SKINS)
-                                    // Time display click:
-                                    x in 126f..220f && y in 6f..19f -> onScanDeviceAudio()
+                                    when {
+                                        // ADD button: x [10..38], y [8..32]
+                                        x in 10f..38f && y in 8f..32f -> onAddTrack()
+                                        // REM button: x [39..67], y [8..32]
+                                        x in 39f..67f && y in 8f..32f -> onRemoveTrack()
+                                        // SEL button: x [68..96], y [8..32] -> Toggle Search or Scan
+                                        x in 68f..96f && y in 8f..32f -> onToggleSearch()
+                                        // MISC button: x [97..124], y [8..32] -> Open Retro Playlist Manager
+                                        x in 97f..124f && y in 8f..32f -> onOpenManager(RetroMenuTab.PLAYLIST)
+                                        // Mini Previous |<<: x [125..136], y [19..36]
+                                        x in 125f..136f && y in 19f..36f -> onPrev()
+                                        // Mini Play ▶: x [137..147], y [19..36]
+                                        x in 137f..147f && y in 19f..36f -> onPlay()
+                                        // Mini Pause ||: x [148..158], y [19..36]
+                                        x in 148f..158f && y in 19f..36f -> onPause()
+                                        // Mini Stop ■: x [159..169], y [19..36]
+                                        x in 159f..169f && y in 19f..36f -> onStop()
+                                        // Mini Next >>|: x [170..180], y [19..36]
+                                        x in 170f..180f && y in 19f..36f -> onNext()
+                                        // Mini Eject ⏏: x [181..195], y [19..36]
+                                        x in 181f..195f && y in 19f..36f -> onEject()
+                                        // LIST OPTS button: x [225..255], y [8..32] -> Open Retro Skins & Options
+                                        x in 225f..255f && y in 8f..32f -> onOpenManager(RetroMenuTab.SKINS)
+                                        // Time display click:
+                                        x in 126f..220f && y in 6f..19f -> onScanDeviceAudio()
+                                    }
                                 }
-                            }
+                            )
                         }
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val scaleX = size.width / 275f
+                        val scaleY = size.height / 38f
 
                         if (pleditImg != null) {
                             val leftW = (125 * scaleX).toInt()
@@ -412,7 +470,8 @@ fun PlaylistWindowView(
                                 srcOffset = IntOffset(0, 72),
                                 srcSize = IntSize(124, 38),
                                 dstOffset = IntOffset(0, 0),
-                                dstSize = IntSize(leftW, size.height.toInt())
+                                dstSize = IntSize(leftW, size.height.toInt()),
+                                filterQuality = FilterQuality.None
                             )
                             // Bottom right corner (149 x 38) with SEL, MISC, TIME and LIST OPTS
                             drawImage(
@@ -420,22 +479,70 @@ fun PlaylistWindowView(
                                 srcOffset = IntOffset(126, 72),
                                 srcSize = IntSize(149, 38),
                                 dstOffset = IntOffset(leftW, 0),
-                                dstSize = IntSize(rightW, size.height.toInt())
+                                dstSize = IntSize(rightW, size.height.toInt()),
+                                filterQuality = FilterQuality.None
+                            )
+                        }
+
+                        val highlightRect = when (pressedPlBtn) {
+                            "ADD" -> Offset(14f * scaleX, 10f * scaleY) to Size(22f * scaleX, 18f * scaleY)
+                            "REM" -> Offset(43f * scaleX, 10f * scaleY) to Size(22f * scaleX, 18f * scaleY)
+                            "SEL" -> Offset(72f * scaleX, 10f * scaleY) to Size(22f * scaleX, 18f * scaleY)
+                            "MISC" -> Offset(101f * scaleX, 10f * scaleY) to Size(22f * scaleX, 18f * scaleY)
+                            "PREV" -> Offset(128f * scaleX, 22f * scaleY) to Size(9f * scaleX, 10f * scaleY)
+                            "PLAY" -> Offset(137f * scaleX, 22f * scaleY) to Size(9f * scaleX, 10f * scaleY)
+                            "PAUSE" -> Offset(146f * scaleX, 22f * scaleY) to Size(9f * scaleX, 10f * scaleY)
+                            "STOP" -> Offset(155f * scaleX, 22f * scaleY) to Size(9f * scaleX, 10f * scaleY)
+                            "NEXT" -> Offset(164f * scaleX, 22f * scaleY) to Size(9f * scaleX, 10f * scaleY)
+                            "EJECT" -> Offset(174f * scaleX, 22f * scaleY) to Size(10f * scaleX, 10f * scaleY)
+                            "LIST" -> Offset(229f * scaleX, 10f * scaleY) to Size(23f * scaleX, 18f * scaleY)
+                            else -> null
+                        }
+                        if (highlightRect != null) {
+                            drawRect(
+                                color = Color(0x55FFFFFF),
+                                topLeft = highlightRect.first,
+                                size = highlightRect.second
                             )
                         }
                     }
 
-                    // Authentic Winamp Digital Running Time Display (x=132, y=9)
+                    // Authentic Winamp Digital Track / Total Time Display (x=130..220, y=10..19)
                     Box(
                         modifier = Modifier
-                            .offset(x = 132.dp * scale, y = 7.dp * scale)
+                            .offset(x = 130.dp * scale, y = 9.dp * scale)
+                            .size(width = 91.dp * scale, height = 10.dp * scale)
+                            .background(Color.Black),
+                        contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
                             text = "$curTimeStr / $totalTimeStr",
                             color = Color(0xFF00FF00),
-                            fontSize = 9.sp,
+                            fontSize = 8.sp,
+                            lineHeight = 8.sp,
                             fontFamily = FontFamily.Monospace,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(start = 2.dp)
+                        )
+                    }
+
+                    // Authentic Winamp Mini Elapsed Clock Display (x=189..221, y=23..32)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 189.dp * scale, y = 23.dp * scale)
+                            .size(width = 32.dp * scale, height = 9.dp * scale)
+                            .background(Color.Black),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = elapsedStr,
+                            color = Color(0xFF00FF00),
+                            fontSize = 7.sp,
+                            lineHeight = 7.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -486,16 +593,22 @@ private fun RetroPlaylistScrollbar(
         Canvas(modifier = Modifier.fillMaxSize()) {
             if (pleditImg != null) {
                 val scaleFactor = size.width / 20f
-                var curY = 0
+                val totalH = size.height.toInt()
+                val dstW = size.width.toInt()
                 val tileH = (29 * scaleFactor).toInt().coerceAtLeast(1)
-                while (curY < size.height.toInt()) {
-                    val h = minOf(tileH, size.height.toInt() - curY)
+                var curY = 0
+                while (curY < totalH) {
+                    val h = minOf(tileH, totalH - curY)
+                    val srcH = if (h < tileH) {
+                        ((h.toFloat() / tileH) * 29f).toInt().coerceIn(1, 29)
+                    } else 29
                     drawImage(
                         image = pleditImg,
                         srcOffset = IntOffset(31, 42),
-                        srcSize = IntSize(19, 29),
+                        srcSize = IntSize(20, srcH),
                         dstOffset = IntOffset(0, curY),
-                        dstSize = IntSize(size.width.toInt(), h)
+                        dstSize = IntSize(dstW, h),
+                        filterQuality = FilterQuality.None
                     )
                     curY += h
                 }
@@ -523,7 +636,8 @@ private fun RetroPlaylistScrollbar(
                     srcOffset = IntOffset(53, 53),
                     srcSize = IntSize(8, 18),
                     dstOffset = IntOffset(thumbX, thumbY),
-                    dstSize = IntSize(thumbW, thumbH)
+                    dstSize = IntSize(thumbW, thumbH),
+                    filterQuality = FilterQuality.None
                 )
             }
         }

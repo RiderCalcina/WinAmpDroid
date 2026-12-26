@@ -224,6 +224,8 @@ fun RetroDesktopLayout(
                 tracks = tracks,
                 currentTrackIndex = currentTrackIndex,
                 isPlaying = isPlaying,
+                timeElapsedSeconds = timeElapsedSeconds,
+                totalDurationSeconds = totalDurationSeconds,
                 onTrackSelect = onTrackSelect,
                 onTrackPlay = onTrackPlay,
                 onAddTrack = onAddTrack,

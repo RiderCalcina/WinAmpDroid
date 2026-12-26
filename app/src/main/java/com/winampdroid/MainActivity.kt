@@ -297,12 +297,51 @@ class MainActivity : ComponentActivity() {
             onSkinFileSelected = { uri ->
                 lifecycleScope.launch(Dispatchers.IO) {
                     try {
-                        contentResolver.openInputStream(uri)?.use { stream ->
-                            val parsed = WszSkinParser.parse(stream)
-                            withContext(Dispatchers.Main) {
-                                skin = parsed
-                                Toast.makeText(this@MainActivity, "Skin cargada con éxito", Toast.LENGTH_SHORT).show()
+                        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException("No se pudo leer el archivo seleccionado")
+
+                        // Obtener nombre legible del archivo
+                        var fileName: String? = null
+                        try {
+                            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                if (cursor.moveToFirst()) {
+                                    val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                    if (idx >= 0) fileName = cursor.getString(idx)
+                                }
                             }
+                        } catch (_: Exception) {}
+
+                        val cleanTitle = (fileName ?: uri.lastPathSegment ?: "Skin Local")
+                            .substringAfterLast('/')
+                            .removeSuffix(".wsz")
+                            .removeSuffix(".WSZ")
+                            .removeSuffix(".zip")
+                            .removeSuffix(".ZIP")
+                            .trim()
+                            .ifEmpty { "Skin Local" }
+
+                        val md5 = java.security.MessageDigest.getInstance("MD5")
+                            .digest(bytes)
+                            .joinToString("") { "%02x".format(it) }
+
+                        val parsed = WszSkinParser.parse(
+                            java.io.ByteArrayInputStream(bytes),
+                            fallbackSkin = initialSkin
+                        )
+
+                        // Guardar permanentemente para que aparezca en la lista de skins
+                        val skinsDir = java.io.File(filesDir, "downloaded_skins").apply { mkdirs() }
+                        val skinFile = java.io.File(skinsDir, "$md5.wsz")
+                        skinFile.writeBytes(bytes)
+
+                        prefs.saveDownloadedSkin(cleanTitle, skinFile.absolutePath, md5)
+                        prefs.saveActiveSkin(skinFile.absolutePath)
+
+                        withContext(Dispatchers.Main) {
+                            skin = parsed
+                            downloadedSkins.clear()
+                            downloadedSkins.addAll(prefs.getDownloadedSkins())
+                            Toast.makeText(this@MainActivity, "Skin '$cleanTitle' guardada y aplicada", Toast.LENGTH_SHORT).show()
                         }
                     } catch (e: Exception) {
                         e.printStackTrace()
@@ -460,6 +499,7 @@ class MainActivity : ComponentActivity() {
                             val t = (tSum / (tCount * 4f)).coerceIn(0f, 1f)
 
                             milkdropBridge.updateAudio(b, m, t)
+                            milkdropBridge.updatePcm(localPcm)
 
                             val pcmCopy = localPcm.copyOf()
                             val specCopy = spectralBuffer.copyOf()

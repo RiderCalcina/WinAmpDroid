@@ -57,9 +57,9 @@ jobs:
       - name: Prepare Release Assets
         run: |
           mkdir -p dist
-          find app/build -type f -name "*debug*.apk" -exec cp -v {} dist/WinAmpDroid-v1.0.0-debug.apk \; || true
-          find app/build -type f -name "*release*.apk" -exec cp -v {} dist/WinAmpDroid-v1.0.0-release.apk \; || true
-          find app/build -type f -name "*.aab" -exec cp -v {} dist/WinAmpDroid-v1.0.0-release.aab \; || true
+          find app/build -type f -name "*debug*.apk" -exec cp -v {} dist/WinAmpDroid-v1.1.3-debug.apk \; || true
+          find app/build -type f -name "*release*.apk" -exec cp -v {} dist/WinAmpDroid-v1.1.3.apk \; || true
+          find app/build -type f -name "*.aab" -exec cp -v {} dist/WinAmpDroid-v1.1.3-release.aab \; || true
           echo "=== DIST CONTENTS ==="
           ls -la dist/
 

@@ -78,51 +78,51 @@ fun RetroControlCenterDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x99000000))
+                .background(Color(0xB8000000))
                 .clickable(onClick = onDismissRequest),
             contentAlignment = Alignment.Center
         ) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth(0.92f)
-                    .fillMaxHeight(0.82f)
+                    .fillMaxWidth(0.93f)
+                    .fillMaxHeight(0.84f)
                     .clickable(enabled = false) {}, // Evita cerrar al hacer click dentro
-                shape = RoundedCornerShape(6.dp),
-                color = Color(0xFF141520),
-                border = BorderStroke(2.dp, Color(0xFF383a54))
+                shape = RoundedCornerShape(8.dp),
+                color = Color(0xFF1B1E2E),
+                border = BorderStroke(2.dp, Color(0xFF565C82))
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // 1. Barra de Título Retro con Branding Winamp
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF222338))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .background(Color(0xFF282C46))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("⚡ ", color = Color(0xFF00FF66), fontSize = 13.sp)
+                            Text("⚡ ", color = Color(0xFF00FF66), fontSize = 14.sp)
                             Text(
                                 text = "WINAMP DROID - CONTROL",
                                 color = Color(0xFF00FF66),
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Surface(
                             onClick = onDismissRequest,
-                            shape = RoundedCornerShape(3.dp),
-                            color = Color(0xFF2d3046),
-                            border = BorderStroke(1.dp, Color(0xFF505474))
+                            shape = RoundedCornerShape(4.dp),
+                            color = Color(0xFF3A2430),
+                            border = BorderStroke(1.dp, Color(0xFFFF6B6B))
                         ) {
                             Text(
                                 text = " ✕ ",
-                                color = Color(0xFFFF5555),
-                                fontSize = 11.sp,
+                                color = Color(0xFFFF6B6B),
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -131,9 +131,9 @@ fun RetroControlCenterDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF191a27))
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            .background(Color(0xFF1F2235))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         RetroTabButton(
                             label = "📋 PLAYLIST",
@@ -156,7 +156,7 @@ fun RetroControlCenterDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(1.dp)
-                            .background(Color(0xFF383a54))
+                            .background(Color(0xFF565C82))
                     )
 
                     // 3. Contenido de la Pestaña Activa
@@ -164,13 +164,11 @@ fun RetroControlCenterDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         when (currentTab) {
                             RetroMenuTab.PLAYLIST -> {
                                 PlaylistTabContent(
-                                    isSearchActive = isSearchActive,
-                                    onToggleSearch = onToggleSearch,
                                     onSortTracks = onSortTracks,
                                     onAddAudioFiles = onAddAudioFiles,
                                     onResetDefaultPlaylist = onResetDefaultPlaylist,
@@ -209,32 +207,30 @@ private fun RetroTabButton(
     Box(
         modifier = modifier
             .background(
-                if (isSelected) Color(0xFF282a42) else Color(0xFF141520),
-                RoundedCornerShape(4.dp)
+                if (isSelected) Color(0xFF263850) else Color(0xFF212438),
+                RoundedCornerShape(5.dp)
             )
             .border(
-                1.dp,
-                if (isSelected) Color(0xFF00E5FF) else Color(0xFF2e3046),
-                RoundedCornerShape(4.dp)
+                if (isSelected) 2.dp else 1.dp,
+                if (isSelected) Color(0xFF00E5FF) else Color(0xFF454A6B),
+                RoundedCornerShape(5.dp)
             )
             .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
+            .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            color = if (isSelected) Color(0xFF00E5FF) else Color(0xFF8e90aa),
-            fontSize = 11.sp,
+            color = if (isSelected) Color(0xFF00E5FF) else Color(0xFFCBD0EC),
+            fontSize = 12.sp,
             fontFamily = FontFamily.Monospace,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
         )
     }
 }
 
 @Composable
 private fun PlaylistTabContent(
-    isSearchActive: Boolean,
-    onToggleSearch: () -> Unit,
     onSortTracks: (mode: String) -> Unit,
     onAddAudioFiles: () -> Unit,
     onResetDefaultPlaylist: () -> Unit,
@@ -243,38 +239,16 @@ private fun PlaylistTabContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            RetroSectionHeader("─── 🔍 BÚSQUEDA & SALTO ───")
-        }
-        item {
-            RetroMenuItem(
-                icon = if (isSearchActive) "✕" else "🔍",
-                title = if (isSearchActive) "Ocultar Buscador (Jump to Track)" else "Activar Buscador Rápido (Jump to Track)",
-                color = Color(0xFF00FF66)
-            ) {
-                onToggleSearch()
-                onDismiss()
-            }
-        }
-
-        item {
-            RetroSectionHeader("─── 🔀 ORDENACIÓN & MEZCLA ───")
-        }
-        item {
-            RetroMenuItem(
-                icon = "🔀",
-                title = "Mezclar Lista Aleatoriamente (Shuffle)"
-            ) {
-                onSortTracks("shuffle")
-                onDismiss()
-            }
+            RetroSectionHeader("─── 🔤 ORDENAR LISTA ───", topPadding = 2.dp)
         }
         item {
             RetroMenuItem(
                 icon = "🔤",
-                title = "Ordenar por Título (A-Z)"
+                title = "Ordenar por Título (A-Z)",
+                color = Color(0xFFF0F4FF)
             ) {
                 onSortTracks("title")
                 onDismiss()
@@ -283,7 +257,8 @@ private fun PlaylistTabContent(
         item {
             RetroMenuItem(
                 icon = "🎤",
-                title = "Ordenar por Artista (A-Z)"
+                title = "Ordenar por Artista (A-Z)",
+                color = Color(0xFFF0F4FF)
             ) {
                 onSortTracks("artist")
                 onDismiss()
@@ -292,7 +267,8 @@ private fun PlaylistTabContent(
         item {
             RetroMenuItem(
                 icon = "🔄",
-                title = "Invertir Orden Actual de la Lista"
+                title = "Invertir Orden Actual de la Lista",
+                color = Color(0xFFF0F4FF)
             ) {
                 onSortTracks("reverse")
                 onDismiss()
@@ -306,7 +282,8 @@ private fun PlaylistTabContent(
             RetroMenuItem(
                 icon = "🎵",
                 title = "Añadir Canciones desde Almacenamiento",
-                color = Color(0xFF00E5FF)
+                color = Color(0xFF00E5FF),
+                borderColor = Color(0xFF2B6F82)
             ) {
                 onAddAudioFiles()
                 onDismiss()
@@ -320,7 +297,8 @@ private fun PlaylistTabContent(
             RetroMenuItem(
                 icon = "↺",
                 title = "Restablecer Lista por Defecto (Intro + Radios)",
-                color = Color(0xFF00FF66)
+                color = Color(0xFF00FF66),
+                borderColor = Color(0xFF246B43)
             ) {
                 onResetDefaultPlaylist()
                 onDismiss()
@@ -330,7 +308,8 @@ private fun PlaylistTabContent(
             RetroMenuItem(
                 icon = "🧹",
                 title = "Vaciar / Limpiar Toda la Lista",
-                color = Color(0xFFFF5555)
+                color = Color(0xFFFF6B6B),
+                borderColor = Color(0xFF7D3438)
             ) {
                 onClearTracks()
                 onDismiss()
@@ -353,11 +332,11 @@ private fun SkinsTabContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // 1. Skin Base Preinstalada (Winamp 2.91 Clásico)
         item {
-            RetroSectionHeader("─── ⭐ SKIN BASE CLÁSICA ───")
+            RetroSectionHeader("─── ⭐ SKIN BASE CLÁSICA ───", topPadding = 2.dp)
         }
 
         items(builtInSkins) { (skinName, assetPath) ->
@@ -368,26 +347,27 @@ private fun SkinsTabContent(
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(4.dp),
-                color = if (isActive) Color(0xFF222a36) else Color(0xFF1c1d2c),
+                shape = RoundedCornerShape(5.dp),
+                color = if (isActive) Color(0xFF1F382B) else Color(0xFF262A42),
                 border = BorderStroke(
-                    1.dp,
-                    if (isActive) Color(0xFF00FF66) else Color(0xFF33354c)
+                    if (isActive) 1.5.dp else 1.dp,
+                    if (isActive) Color(0xFF00FF66) else Color(0xFF484E72)
                 )
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "⭐ $skinName",
-                        color = if (isActive) Color(0xFF00FF66) else Color.White,
-                        fontSize = 11.sp,
+                        color = if (isActive) Color(0xFF00FF66) else Color(0xFFF0F4FF),
+                        fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
-                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     if (isActive) {
                         Text(
@@ -402,17 +382,18 @@ private fun SkinsTabContent(
             }
         }
 
-        // 2. Skins Descargadas desde Winamp Skin Museum
+        // 2. Skins Guardadas (Locales .wsz y Descargadas desde Winamp Skin Museum)
         item {
-            RetroSectionHeader("─── 💾 SKINS DESCARGADAS (MUSEUM) ───")
+            RetroSectionHeader("─── 💾 SKINS GUARDADAS (LOCALES / MUSEUM) ───")
         }
         if (downloadedSkins.isEmpty()) {
             item {
                 Text(
-                    text = "Aún no has descargado skins del museo. Abre Skin Museum abajo para descargar e intercambiar skins con 1 toque.",
-                    color = Color(0xFF888b9e),
-                    fontSize = 10.sp,
+                    text = "Aún no tienes skins guardadas. Carga un archivo .wsz local o abre Skin Museum abajo para descargar e intercambiar skins con 1 toque.",
+                    color = Color(0xFFBCC2DE),
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
+                    lineHeight = 16.sp,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                 )
             }
@@ -425,34 +406,34 @@ private fun SkinsTabContent(
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(4.dp),
-                    color = if (isActive) Color(0xFF222a36) else Color(0xFF1c1d2c),
+                    shape = RoundedCornerShape(5.dp),
+                    color = if (isActive) Color(0xFF1F382B) else Color(0xFF262A42),
                     border = BorderStroke(
-                        1.dp,
-                        if (isActive) Color(0xFF00FF66) else Color(0xFF33354c)
+                        if (isActive) 1.5.dp else 1.dp,
+                        if (isActive) Color(0xFF00FF66) else Color(0xFF484E72)
                     )
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
                                 text = "🎨 ${dlSkin.title}",
-                                color = if (isActive) Color(0xFF00FF66) else Color.White,
-                                fontSize = 11.sp,
+                                color = if (isActive) Color(0xFF00FF66) else Color(0xFFF0F4FF),
+                                fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
-                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
                             if (isActive) {
                                 Text(
                                     text = "[ ACTIVA ✔ ]",
                                     color = Color(0xFF00FF66),
-                                    fontSize = 9.sp,
+                                    fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -461,16 +442,16 @@ private fun SkinsTabContent(
                         // Botón de eliminar skin descargada
                         Surface(
                             onClick = { onDeleteDownloadedSkin(dlSkin) },
-                            shape = RoundedCornerShape(3.dp),
-                            color = Color(0xFF3b1d1d),
-                            border = BorderStroke(1.dp, Color(0xFFFF5555))
+                            shape = RoundedCornerShape(4.dp),
+                            color = Color(0xFF4A2024),
+                            border = BorderStroke(1.dp, Color(0xFFFF6B6B))
                         ) {
                             Text(
                                 text = " ✕ ",
-                                color = Color(0xFFFF5555),
-                                fontSize = 11.sp,
+                                color = Color(0xFFFF6B6B),
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -486,7 +467,8 @@ private fun SkinsTabContent(
             RetroMenuItem(
                 icon = "📁",
                 title = "Cargar Archivo .wsz Local desde el Teléfono",
-                color = Color(0xFFFFCC00)
+                color = Color(0xFFFFD54F),
+                borderColor = Color(0xFF7D6A2E)
             ) {
                 onImportLocalSkin()
                 onDismiss()
@@ -506,21 +488,21 @@ private fun SkinsTabContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 2.dp),
-                shape = RoundedCornerShape(4.dp),
-                color = Color(0xFF00384d),
-                border = BorderStroke(1.dp, Color(0xFF00E5FF))
+                shape = RoundedCornerShape(5.dp),
+                color = Color(0xFF004863),
+                border = BorderStroke(1.5.dp, Color(0xFF00E5FF))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                        .padding(horizontal = 12.dp, vertical = 13.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "🚀 ABRIR WINAMP SKIN MUSEUM",
                         color = Color(0xFF00E5FF),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold
                     )
@@ -530,9 +512,10 @@ private fun SkinsTabContent(
         item {
             Text(
                 text = "Explora y aplica más de 65,000 skins clásicas (1997-2005) alojadas en skins.webamp.org",
-                color = Color(0xFF888b9e),
-                fontSize = 9.sp,
+                color = Color(0xFFBCC2DE),
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
+                lineHeight = 14.sp,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
             )
         }
@@ -543,43 +526,53 @@ private fun SkinsTabContent(
 private fun RetroMenuItem(
     icon: String,
     title: String,
-    color: Color = Color.White,
+    color: Color = Color(0xFFF0F4FF),
+    borderColor: Color = Color(0xFF484E72),
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(4.dp),
-        color = Color(0xFF1b1c2b),
-        border = BorderStroke(1.dp, Color(0xFF303248))
+        shape = RoundedCornerShape(5.dp),
+        color = Color(0xFF262A42),
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(icon, fontSize = 13.sp)
-            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = icon,
+                color = color,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = title,
                 color = color,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
 @Composable
-private fun RetroSectionHeader(title: String) {
+private fun RetroSectionHeader(
+    title: String,
+    topPadding: androidx.compose.ui.unit.Dp = 10.dp
+) {
     Text(
         text = title,
-        color = Color(0xFF6e7188),
-        fontSize = 10.sp,
+        color = Color(0xFFB8C0E0),
+        fontSize = 11.sp,
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(vertical = 4.dp)
+        modifier = Modifier.padding(top = topPadding, bottom = 2.dp)
     )
 }

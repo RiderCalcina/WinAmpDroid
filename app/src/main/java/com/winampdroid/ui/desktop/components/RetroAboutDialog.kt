@@ -42,6 +42,11 @@ fun RetroAboutDialog(
 ) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    val appVersion = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.1.3"
+    } catch (_: Exception) {
+        "1.1.3"
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -53,7 +58,7 @@ fun RetroAboutDialog(
     ) {
         Surface(
             modifier = Modifier
-                .width(280.dp)
+                .width(310.dp)
                 .wrapContentHeight()
                 .padding(16.dp)
                 .clickable { onDismiss() },
@@ -96,18 +101,28 @@ fun RetroAboutDialog(
                     fontSize = 16.sp
                 )
 
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    text = "v$appVersion",
+                    color = Color(0xFF00FF66),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.sp
+                )
+
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Leyenda solicitada por el usuario
+                // Leyenda solicitada por el usuario en una sola fila
                 Text(
                     text = "De un fan para fans de WinAmp",
                     color = Color(0xFF00FFCC),
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
-                    lineHeight = 16.sp,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    maxLines = 1,
+                    softWrap = false
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))

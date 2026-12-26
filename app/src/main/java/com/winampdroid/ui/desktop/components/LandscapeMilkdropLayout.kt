@@ -60,7 +60,16 @@ fun LandscapeMilkdropLayout(
     val context = LocalContext.current
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isHudVisible by remember { mutableStateOf(true) }
+    var hudInteractionTick by remember { mutableIntStateOf(0) }
     var dragX by remember { mutableFloatStateOf(0f) }
+
+    // Auto-ocultar controles después de 3 segundos para disfrutar MilkDrop a pantalla completa
+    LaunchedEffect(isHudVisible, hudInteractionTick) {
+        if (isHudVisible) {
+            kotlinx.coroutines.delay(3000L)
+            isHudVisible = false
+        }
+    }
 
     // Keep screen on in landscape while playing
     DisposableEffect(isPlaying) {
@@ -105,13 +114,22 @@ fun LandscapeMilkdropLayout(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
                     )
-                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     setBackgroundColor(AndroidColor.BLACK)
                     keepScreenOn = isPlaying
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.allowFileAccess = true
+                    settings.allowFileAccessFromFileURLs = true
                     settings.cacheMode = WebSettings.LOAD_NO_CACHE
+
+                    webChromeClient = object : android.webkit.WebChromeClient() {
+                        override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
+                            consoleMessage?.let {
+                                android.util.Log.d("MilkdropWebView", "${it.messageLevel()}: ${it.message()} (line ${it.lineNumber()})")
+                            }
+                            return true
+                        }
+                    }
 
                     // Pull-based AndroidBridge: WebGL pulls audio directly on rAF (Zero Looper flood!)
                     addJavascriptInterface(milkdropBridge, "AndroidBridge")
@@ -128,12 +146,7 @@ fun LandscapeMilkdropLayout(
                         }
                     }
 
-                    val htmlContent = try {
-                        ctx.assets.open("milkdrop/index.html").bufferedReader().use { it.readText() }
-                    } catch (e: Exception) {
-                        ""
-                    }
-                    loadDataWithBaseURL("https://localhost/", htmlContent, "text/html", "UTF-8", null)
+                    loadUrl("file:///android_asset/milkdrop/index.html")
                     webViewRef = this
                 }
             },
@@ -185,15 +198,15 @@ fun LandscapeMilkdropLayout(
             modifier = Modifier.fillMaxSize()
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Top Header: Song Title & Preset Selector (con safe insets para notch y barras del sistema)
+                // Top Header: Song Title & Preset Selector (solo insets superior y horizontales para maximizar el alto del visualizador)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .background(Color(0xEE0D111A))
+                        .background(Color(0xB80D111A))
                         .border(BorderStroke(1.dp, Color(0x4400FF66)))
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 16.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -219,21 +232,20 @@ fun LandscapeMilkdropLayout(
 
                     Spacer(modifier = Modifier.width(16.dp))
 
-                    Surface(
-                        onClick = {
-                            webViewRef?.evaluateJavascript("if(window.nextPreset) window.nextPreset();", null)
-                        },
-                        shape = RoundedCornerShape(4.dp),
-                        color = Color(0xFF1E2838),
-                        border = BorderStroke(1.dp, Color(0xFF00FFCC))
+                    Box(
+                        modifier = Modifier
+                            .clickable {
+                                webViewRef?.evaluateJavascript("if(window.nextPreset) window.nextPreset();", null)
+                                hudInteractionTick++
+                            }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "🎨 CAMBIAR PRESET",
+                            text = "↻",
                             color = Color(0xFF00FFCC),
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -246,10 +258,10 @@ fun LandscapeMilkdropLayout(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
-                        .background(Color(0xEE0D111A))
+                        .background(Color(0xB80D111A))
                         .border(BorderStroke(1.dp, Color(0x4400FF66)))
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 16.dp, vertical = 5.dp)
                 ) {
                     // Time elapsed indicator alineado a la izquierda
                     Text(
@@ -267,14 +279,14 @@ fun LandscapeMilkdropLayout(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        LandscapeRetroBtn(label = "|◀", onClick = onPrev)
+                        LandscapeRetroBtn(label = "|◀", onClick = { hudInteractionTick++; onPrev() })
                         if (isPlaying && !isPaused) {
-                            LandscapeRetroBtn(label = "❚❚ PAUSA", onClick = onPause, isHighlight = true)
+                            LandscapeRetroBtn(label = "❚❚ PAUSA", onClick = { hudInteractionTick++; onPause() }, isHighlight = true)
                         } else {
-                            LandscapeRetroBtn(label = "▶ PLAY", onClick = onPlay, isHighlight = true)
+                            LandscapeRetroBtn(label = "▶ PLAY", onClick = { hudInteractionTick++; onPlay() }, isHighlight = true)
                         }
-                        LandscapeRetroBtn(label = "■ STOP", onClick = onStop)
-                        LandscapeRetroBtn(label = "▶|", onClick = onNext)
+                        LandscapeRetroBtn(label = "■ STOP", onClick = { hudInteractionTick++; onStop() })
+                        LandscapeRetroBtn(label = "▶|", onClick = { hudInteractionTick++; onNext() })
                     }
                 }
             }
